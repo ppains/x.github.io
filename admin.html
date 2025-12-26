@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>Admin — Gerçek Zamanlı Yönetim (Mobil & Masaüstü)</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#071026; --card:#0f1724; --accent:#00A3FF; --danger:#ef4444;
+      --muted:#94a3b8; --success:#10b981; --glass: rgba(255,255,255,0.03);
+      --radius:12px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Arial;background:linear-gradient(180deg,var(--bg),#020412);color:#e6eef6}
+    .app{max-width:1100px;margin:12px auto;padding:12px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    h1{margin:0;font-size:1.1rem}
+    .subtitle{color:var(--muted);font-size:0.86rem}
+    .top-actions{display:flex;gap:8px;align-items:center}
+    button.btn{background:var(--accent);border:0;color:#001;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:700}
+    button.ghost{background:transparent;border:1px solid var(--glass);color:var(--muted);padding:7px 10px;border-radius:8px}
+    .layout{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+    .panel{background:var(--card);border-radius:10px;padding:10px;border:1px solid var(--glass)}
+    .tabs{display:flex;gap:6px;overflow:auto}
+    .tabs button{background:transparent;border:0;color:var(--muted);padding:8px;border-radius:8px;cursor:pointer}
+    .tabs button.active{background:linear-gradient(90deg,var(--accent),#4f46e5);color:#fff}
+    .section{display:none}
+    .section.open{display:block}
+    table{width:100%;border-collapse:collapse;font-size:0.9rem}
+    th,td{padding:8px;border-bottom:1px solid rgba(255,255,255,0.03);vertical-align:middle}
+    th{color:var(--muted);text-align:left}
+    input,select,textarea{background:transparent;border:1px solid var(--glass);padding:8px;border-radius:8px;color:#fff;width:100%}
+    textarea{min-height:80px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .small{font-size:0.82rem;color:var(--muted)}
+    .danger{background:var(--danger);border:none;color:white;padding:6px 8px;border-radius:8px;cursor:pointer}
+    .mini{padding:6px 8px;border-radius:8px;border:1px solid var(--glass);background:transparent;color:var(--muted);cursor:pointer}
+    .tools{display:flex;gap:8px;flex-wrap:wrap}
+    .spinner{border:3px solid rgba(255,255,255,0.06);border-top:3px solid var(--accent);border-radius:50%;width:18px;height:18px;animation:spin .9s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .muted{color:var(--muted)}
+    .strong-banner{
+      position:fixed;left:50%;transform:translateX(-50%);
+      top:14px;z-index:14000;width:calc(100% - 28px);max-width:980px;padding:10px 14px;border-radius:12px;
+      display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.04);
+      box-shadow:0 30px 80px rgba(0,0,0,0.6);transition:transform .26s,opacity .22s;pointer-events:auto;
+    }
+    .sb-sigil{width:56px;height:56px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:#021122;background:linear-gradient(135deg,#00D4FF,#00FF8C)}
+    .sb-body{flex:1;min-width:0}
+    .sb-title{font-weight:900;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+    .sb-desc{color:rgba(255,255,255,0.88);font-size:0.9rem;max-height:2.6em;overflow:hidden}
+    .sb-actions{display:flex;gap:8px;align-items:center}
+    .sb-close{width:40px;height:40px;border-radius:8px;border:none;background:rgba(255,255,255,0.04);color:var(--muted);cursor:pointer}
+    /* mobile */
+    @media (max-width:900px){ .layout{grid-template-columns:1fr} .tabs{flex-wrap:wrap} .strong-banner{left:12px;right:12px;width:calc(100% - 24px)} }
+    /* small form grid */
+    .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+    .hidden{display:none!important}
+    /* compact controls for mobile */
+    .card-compact{padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(255,255,255,0.00))}
+    /* toast */
+    #toastRoot{position:fixed;right:12px;bottom:12px;z-index:16000;display:flex;flex-direction:column;gap:8px}
+    .toast{background:rgba(0,0,0,0.75);color:#fff;padding:8px 12px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <header>
+      <div>
+        <h1>Yönetici Kontrol Paneli</h1>
+        <div class="subtitle">Gerçek zamanlı yönetim — kullanıcılar, market, kupon, duyurular, bakım</div>
+      </div>
+      <div class="top-actions">
+        <div id="adminPresence" class="small">Anonim</div>
+        <button id="btnSignIn" class="ghost">Admin Olarak Giriş</button>
+        <button id="btnSignOut" class="ghost hidden">Çıkış</button>
+      </div>
+    </header>
+
+    <div class="layout" id="layoutRoot">
+      <aside style="min-width:0; max-width:260px;">
+        <div class="panel" aria-label="menü">
+          <div class="tabs" role="tablist" id="tabs">
+            <button data-tab="users" class="active" role="tab">Kullanıcılar</button>
+            <button data-tab="market" role="tab">Market</button>
+            <button data-tab="coupons" role="tab">Kuponlar</button>
+            <button data-tab="announcements" role="tab">Duyurular</button>
+            <button data-tab="maintenance" role="tab">Bakım</button>
+            <button data-tab="scheduler" role="tab">Zamanlayıcı</button>
+            <button data-tab="logs" role="tab">Loglar</button>
+          </div>
+        </div>
+      </aside>
+
+      <main style="flex:1">
+        <!-- USERS -->
+        <section id="tab-users" class="section open panel" aria-live="polite">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div style="flex:1;min-width:160px" class="row">
+              <input id="userSearch" placeholder="Ara: isim / uid / rol" />
+              <button id="refreshUsers" class="mini">Yenile</button>
+            </div>
+            <div class="small">Kayıtlı: <span id="usersCount">0</span></div>
+          </div>
+
+          <div style="margin-top:8px;overflow:auto;max-height:55vh">
+            <table id="usersTable" aria-live="polite">
+              <thead><tr><th>#</th><th>Kullanıcı</th><th>Rol</th><th>Coins / Bakiye</th><th>Online</th><th>İşlemler</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+            <div style="flex:1;min-width:220px" class="card-compact">
+              <h4>Hızlı İşlem</h4>
+              <div class="form-grid">
+                <input id="selUserId" placeholder="UID seçin ya da tabloda seç" />
+                <select id="selRole"><option value="">Rol Ata</option><option value="admin">Admin</option><option value="moderator">Moderator</option><option value="vip+">VIP+</option><option value="user">Üye</option></select>
+                <input id="addCoins" placeholder="Eklenecek coin (poz/neg)" />
+                <input id="addBalance" placeholder="Eklenecek bakiye $" />
+                <div class="row">
+                  <button id="applyUserChanges" class="btn">Uygula</button>
+                  <button id="banUserBtn" class="danger">Ban/Unban</button>
+                </div>
+              </div>
+              <div style="margin-top:10px">
+                <h5>Etiketler</h5>
+                <input id="tagInput" placeholder="Etiket (örn: VIP)" />
+                <div class="row" style="margin-top:6px">
+                  <button id="addTagBtn" class="mini">Etiket Ekle</button>
+                </div>
+                <div id="userTagsArea" style="margin-top:8px"></div>
+              </div>
+            </div>
+
+            <div style="flex:1;min-width:220px" class="card-compact">
+              <h4>İmperonasyon & Export</h4>
+              <div class="row">
+                <input id="impersonateUserId" placeholder="UID" />
+                <button id="impersonateBtn" class="mini">İmper</button>
+                <button id="stopImpersonateBtn" class="mini hidden">Durdur</button>
+              </div>
+              <div style="margin-top:8px" class="row">
+                <button id="exportCsvBtn" class="mini">CSV Dışa Aktar</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MARKET -->
+        <section id="tab-market" class="section panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="margin:0">Market</h3>
+            <div class="row">
+              <button id="refreshMarket" class="mini">Yenile</button>
+              <button id="openAddProduct" class="btn">Yeni Ürün</button>
+            </div>
+          </div>
+
+          <div id="addProductPanel" class="panel hidden" style="margin-top:8px">
+            <h4>Yeni Ürün Ekle</h4>
+            <div class="form-grid">
+              <input id="prodId" placeholder="id (unique)" />
+              <input id="prodTitle" placeholder="Başlık" />
+              <input id="prodPrice" placeholder="Fiyat (coin)" type="number" />
+              <input id="prodRole" placeholder="Verilecek rol / etiket" />
+              <select id="prodColor"><option value="">Etiket rengi (hex)</option><option value="">(hiç)</option><option value="rainbow">rainbow</option><option value="#3b82f6">#3b82f6</option></select>
+              <textarea id="prodDesc" placeholder="Açıklama (opsiyonel)"></textarea>
+              <div class="row">
+                <button id="saveProductBtn" class="btn">Kaydet</button>
+                <button id="cancelProductBtn" class="mini">İptal</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:8px;overflow:auto;max-height:45vh">
+            <table id="marketTable"><thead><tr><th>ID</th><th>Başlık</th><th>Fiyat</th><th>Rol</th><th>İşlemler</th></tr></thead><tbody></tbody></table>
+          </div>
+
+        </section>
+
+        <!-- COUPONS -->
+        <section id="tab-coupons" class="section panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="margin:0">Kuponlar</h3>
+            <div><button id="refreshCoupons" class="mini">Yenile</button></div>
+          </div>
+          <div style="margin-top:8px" class="form-grid">
+            <input id="couponCode" placeholder="Kod (UNIQUE)" />
+            <input id="couponAmount" placeholder="Coin miktarı" type="number" />
+            <input id="couponUses" placeholder="Max kullanım (0 sınırsız)" type="number" />
+            <button id="createCouponBtn" class="btn">Kupon Oluştur</button>
+          </div>
+          <div style="margin-top:12px;overflow:auto;max-height:40vh" class="panel">
+            <h4>Mevcut Kuponlar</h4>
+            <div id="couponsList"></div>
+          </div>
+        </section>
+
+        <!-- ANNOUNCEMENTS -->
+        <section id="tab-announcements" class="section panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="margin:0">Duyurular</h3>
+            <div><button id="refreshAnns" class="mini">Yenile</button></div>
+          </div>
+
+          <div style="margin-top:8px" class="form-grid">
+            <input id="annTitle" placeholder="Başlık" />
+            <input id="annWhen" placeholder="plan zamanı (ISO ya da boş)" />
+            <textarea id="annMsg" placeholder="Mesaj"></textarea>
+            <div class="row">
+              <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="annSticky" /> Sabit (sticky)</label>
+              <button id="postAnnBtn" class="btn">Yayınla</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;overflow:auto;max-height:35vh" class="panel">
+            <h4>Geçmiş Duyurular</h4>
+            <div id="annList"></div>
+          </div>
+        </section>
+
+        <!-- MAINTENANCE -->
+        <section id="tab-maintenance" class="section panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="margin:0">Sunucu Bakım</h3>
+            <div><button id="refreshSettings" class="mini">Yenile</button></div>
+          </div>
+
+          <div style="margin-top:8px" class="form-grid">
+            <label class="small">Bakım Modu</label>
+            <select id="maintenanceMode"><option value="off">Kapalı</option><option value="on">Açık</option></select>
+            <input id="maintenanceReason" placeholder="Sebep (opsiyonel)" />
+            <input id="maintenanceUntil" placeholder="Bitiş zamanı (ISO veya boş)" />
+            <div class="row">
+              <button id="applyMaintenanceBtn" class="btn">Uygula</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px" class="panel">
+            <h4>Sunucu Durumu</h4>
+            <pre id="serverStatus" class="muted">Yükleniyor...</pre>
+          </div>
+        </section>
+
+        <!-- SCHEDULER -->
+        <section id="tab-scheduler" class="section panel">
+          <h3>Zamanlayıcı</h3>
+          <div class="form-grid" style="margin-top:8px">
+            <input id="schedName" placeholder="İsim" />
+            <input id="schedWhen" placeholder="ISO zamanı (örn: 2025-12-31T12:00:00Z)" />
+            <select id="schedAction"><option value="announce">Duyuru</option><option value="maintenance">Bakım</option><option value="give_coins">Coin Dağıt</option></select>
+            <input id="schedPayload" placeholder='Payload JSON (örn: {"title":"x","msg":"y"})' />
+            <div class="row">
+              <button id="createSchedBtn" class="btn">Zamanla</button>
+              <button id="refreshSchedBtn" class="mini">Yenile</button>
+            </div>
+          </div>
+          <div style="margin-top:12px" class="panel">
+            <h4>Planlar</h4>
+            <div id="schedulesList" style="max-height:220px;overflow:auto"></div>
+          </div>
+        </section>
+
+        <!-- LOGS -->
+        <section id="tab-logs" class="section panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="margin:0">Admin Loglar</h3>
+            <div class="row"><button id="refreshLogs" class="mini">Yenile</button><button id="undoLastBtn" class="mini">Geri Al</button></div>
+          </div>
+          <div id="logsArea" class="panel" style="margin-top:8px;max-height:45vh;overflow:auto">Yükleniyor...</div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Banner preview (shows when announcement published) -->
+  <div id="liveBanner" class="strong-banner hidden" role="status" aria-live="polite">
+    <div class="sb-sigil" id="bannerIcon">★</div>
+    <div class="sb-body">
+      <div class="sb-title" id="bannerTitle">Başlık</div>
+      <div class="sb-desc" id="bannerDesc">Açıklama</div>
+    </div>
+    <div class="sb-actions">
+      <label style="display:flex;align-items:center;gap:8px;color:var(--muted)"><input id="bannerDontShow" type="checkbox" /> Tekrar gösterme</label>
+      <button class="sb-close" id="bannerClose" title="Kapat">✕</button>
+    </div>
+  </div>
+
+  <div id="toastRoot" aria-live="polite"></div>
+
+  <!-- Firebase (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <script>
+  // ---------- FIREBASE INIT ----------
+  const firebaseConfig = {
+    apiKey: "AIzaSyBlirRiiNPpdqmTAmq6DsSq8mCUlgBHgVc",
+    authDomain: "lilemir-new.firebaseapp.com",
+    projectId: "lilemir-new",
+    storageBucket: "lilemir-new.firebasestorage.app",
+    messagingSenderId: "339863121380",
+    appId: "1:339863121380:web:123195552e821b085e6bf1"
+  };
+  if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+  const FieldValue = firebase.firestore.FieldValue;
+
+  // ---------- UTILS ----------
+  const $ = id => document.getElementById(id);
+  function toast(msg, ok=true, timeout=2800){
+    const root = $('toastRoot');
+    const el = document.createElement('div'); el.className='toast'; el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(()=> { el.style.opacity = 0; setTimeout(()=> el.remove(),400); }, timeout);
+  }
+  function escapeHtml(s){ if(s==null) return ''; return String(s).replace(/[&<>"'`=\/]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','=':'&#x3D;','`':'&#x60;'}[c])); }
+
+  // ---------- NAV UI ----------
+  document.querySelectorAll('.tabs button').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.tab;
+      document.querySelectorAll('.section').forEach(s=>s.classList.remove('open'));
+      const sel = $('tab-'+tab) || document.getElementById('tab-'+tab);
+      if(sel) sel.classList.add('open');
+      window.scrollTo({top:0,behavior:'smooth'});
+    });
+  });
+
+  // ---------- STATE ----------
+  let adminUser = null;
+  function setAdmin(name, uid){
+    adminUser = { name, uid };
+    $('adminPresence').textContent = name || 'Anonim';
+    if(name) { $('btnSignIn').classList.add('hidden'); $('btnSignOut').classList.remove('hidden'); }
+    else { $('btnSignIn').classList.remove('hidden'); $('btnSignOut').classList.add('hidden'); }
+  }
+
+  $('btnSignIn').addEventListener('click', async ()=>{
+    const uid = prompt('Admin UID girin (kullanıcı doküman id):');
+    if(!uid) return;
+    try{
+      const doc = await db.collection('users').doc(uid).get();
+      if(!doc.exists) return alert('Kullanıcı bulunamadı');
+      const data = doc.data();
+      if(!(data.role && data.role.includes && data.role.includes('admin')) && data.role!=='admin'){
+        if(!confirm('Bu kullanıcı admin değil. Yine admin yapmak istiyor musunuz? (uyarı: sadece test)')) return;
+      }
+      setAdmin(data.displayName || data.username || uid, uid);
+      localStorage.setItem('admin_uid', uid);
+      toast('Admin olarak oturum açıldı: ' + (data.displayName || data.username || uid));
+      startAllSubscriptions();
+    }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  });
+
+  $('btnSignOut').addEventListener('click', ()=>{
+    localStorage.removeItem('admin_uid');
+    setAdmin(null,null);
+    stopAllSubscriptions();
+    toast('Çıkış yapıldı');
+  });
+
+  // restore
+  (async function(){
+    const saved = localStorage.getItem('admin_uid');
+    if(saved){
+      try{
+        const doc = await db.collection('users').doc(saved).get();
+        if(doc.exists) setAdmin(doc.data().displayName||doc.data().username||saved, saved);
+      }catch(e){}
+    }
+  })();
+
+  // ---------- SUBSCRIPTIONS ----------
+  let unsub = { users:null, market:null, coupons:null, announcements:null, meta:null, schedules:null, logs:null };
+
+  async function startAllSubscriptions(){
+    subscribeUsers();
+    subscribeMarket();
+    subscribeCoupons();
+    subscribeAnnouncements();
+    subscribeMeta();
+    subscribeSchedules();
+    subscribeLogs();
+  }
+  function stopAllSubscriptions(){
+    Object.keys(unsub).forEach(k=>{ if(unsub[k]) { try{ unsub[k](); }catch(e){} unsub[k]=null }});
+  }
+
+  // ---------- USERS ----------
+  function subscribeUsers(){
+    if(unsub.users) unsub.users();
+    const tbody = document.querySelector('#usersTable tbody');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center"><div class="spinner"></div></td></tr>';
+    unsub.users = db.collection('users').onSnapshot(snap=>{
+      const rows = [];
+      snap.forEach((doc, idx)=>{
+        const d = doc.data();
+        rows.push({ id: doc.id, idx: rows.length+1, d });
+      });
+      renderUsers(rows);
+      $('usersCount').textContent = rows.length;
+    }, err=>{
+      console.error('users sub err', err);
+      tbody.innerHTML = '<tr><td colspan="6" style="color:#f88">Kullanıcı yüklenemiyor</td></tr>';
+    });
+  }
+
+  function renderUsers(rows){
+    const tbody = document.querySelector('#usersTable tbody');
+    tbody.innerHTML = '';
+    rows.forEach((r, rowIdx)=>{
+      const d = r.d;
+      const tr = document.createElement('tr');
+      const online = d.lastSeen && (Date.now() - (Number(d.lastSeen)||0) < 60_000*5);
+      tr.innerHTML = `
+        <td>${rowIdx+1}</td>
+        <td><strong>${escapeHtml(d.displayName||d.username||r.id)}</strong><div class="muted" style="font-size:0.78rem">${escapeHtml(r.id)}</div></td>
+        <td>${escapeHtml(d.role||d.roles?.join(',')||'Üye')}</td>
+        <td>${Number(d.coins||0).toLocaleString()} / $${Number(d.balance||d.money||0).toFixed(2)}</td>
+        <td><span class="small ${online ? 'muted' : 'muted'}">${online? 'online':'offline'}</span></td>
+        <td class="actions">
+          <button class="mini" data-uid="${r.id}" data-act="select">Seç</button>
+          <button class="mini" data-uid="${r.id}" data-act="imp">İmper</button>
+          <button class="mini" data-uid="${r.id}" data-act="ban">Ban</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('button').forEach(b=>{
+      b.addEventListener('click', async (e)=>{
+        const act = b.dataset.act; const uid = b.dataset.uid;
+        if(act==='select'){ $('selUserId').value = uid; loadUserTags(uid); }
+        else if(act==='imp'){ $('impersonateUserId').value = uid; }
+        else if(act==='ban'){ toggleBan(uid); }
+      });
+    });
+  }
+
+  // apply changes
+  $('applyUserChanges').addEventListener('click', async ()=>{
+    const uid = $('selUserId').value.trim(); if(!uid) return alert('UID girin');
+    const role = $('selRole').value || null;
+    const addCoins = Number($('addCoins').value||0);
+    const addBalance = Number($('addBalance').value||0);
+    const ref = db.collection('users').doc(uid);
+    try{
+      await db.runTransaction(async tx=>{
+        const snap = await tx.get(ref);
+        if(!snap.exists) throw new Error('Kullanıcı yok');
+        const data = snap.data();
+        const update = {};
+        if(role) update.role = role;
+        if(addCoins !== 0) update.coins = (Number(data.coins||0) + addCoins);
+        if(addBalance !== 0) update.balance = (Number(data.balance||data.money||0) + addBalance);
+        tx.set(ref, update, { merge:true });
+      });
+      logAction('admin','applyUserChanges',{ uid, role, addCoins, addBalance });
+      toast('Güncellendi');
+    }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  });
+
+  async function toggleBan(uid){
+    if(!uid) return alert('UID girin');
+    const ref = db.collection('users').doc(uid);
+    try{
+      const snap = await ref.get();
+      if(!snap.exists) return alert('Kullanıcı bulunamadı');
+      const isBanned = snap.data().banned;
+      await ref.update({ banned: !isBanned });
+      logAction('admin', isBanned? 'unban':'ban', { uid });
+      toast(isBanned? 'Ban kaldırıldı' : 'Banlandı');
+    }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  }
+  $('banUserBtn').addEventListener('click', ()=> toggleBan($('selUserId').value.trim()));
+
+  // tags
+  $('addTagBtn').addEventListener('click', async ()=>{
+    const uid = $('selUserId').value.trim(); if(!uid) return alert('UID girin');
+    const tag = $('tagInput').value.trim(); if(!tag) return alert('Etiket girin');
+    try{
+      await db.collection('users').doc(uid).update({ tagObjects: FieldValue.arrayUnion({ name: tag, color: null }) });
+      logAction('admin','addTag',{ uid, tag });
+      toast('Etiket eklendi');
+      loadUserTags(uid);
+    }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  });
+
+  async function loadUserTags(uid){
+    if(!uid) return;
+    try{
+      const snap = await db.collection('users').doc(uid).get();
+      if(!snap.exists) return;
+      const data = snap.data() || {};
+      const tags = data.tagObjects || [];
+      const el = $('userTagsArea'); el.innerHTML='';
+      tags.forEach(t=>{
+        const name = t.name || (typeof t === 'string'? t : JSON.stringify(t));
+        const chip = document.createElement('span'); chip.className='chip'; chip.textContent = name;
+        el.appendChild(chip);
+      });
+    }catch(e){ console.error(e); }
+  }
+
+  // impersonate preview (client side)
+  let impersonating = null;
+  $('impersonateBtn').addEventListener('click', async ()=>{
+    const uid = $('impersonateUserId').value.trim(); if(!uid) return alert('UID girin');
+    impersonating = uid;
+    $('impersonateBtn').classList.add('hidden'); $('stopImpersonateBtn').classList.remove('hidden');
+    toast('İmperonasyon moduna geçildi: ' + uid);
+  });
+  $('stopImpersonateBtn').addEventListener('click', ()=>{
+    impersonating = null; $('impersonateBtn').classList.remove('hidden'); $('stopImpersonateBtn').classList.add('hidden'); toast('İmperonasyon sonlandırıldı');
+  });
+
+  // ---------- MARKET ----------
+  function subscribeMarket(){
+    if(unsub.market) unsub.market();
+    const tbody = $('marketTable').querySelector('tbody');
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center"><div class="spinner"></div></td></tr>';
+    unsub.market = db.collection('market_products').onSnapshot(snap=>{
+      tbody.innerHTML = '';
+      const options = $('giveProductSelect') || document.createElement('select');
+      options.innerHTML = '<option value="">Ürün seç</option>';
+      snap.forEach(doc=>{
+        const d = doc.data(); const id = doc.id;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(id)}</td><td>${escapeHtml(d.title||'')}</td><td>${Number(d.price||0)}</td><td>${escapeHtml(d.role||'')}</td><td><button class="mini" data-id="${id}" data-act="del">Sil</button></td>`;
+        tbody.appendChild(tr);
+        const opt = document.createElement('option'); opt.value = id; opt.textContent = d.title || id;
+        options.appendChild(opt);
+      });
+      // delete handlers
+      tbody.querySelectorAll('button[data-act="del"]').forEach(b=> b.addEventListener('click', async ()=>{
+        if(!confirm('Ürün silinsin mi?')) return;
+        const id = b.dataset.id;
+        await db.collection('market_products').doc(id).delete();
+        logAction('admin','delete_product',{ id });
+        toast('Ürün silindi');
+      }));
+    }, err=>{ console.error('market sub err', err); });
+  }
+
+  $('openAddProduct').addEventListener('click', ()=> $('addProductPanel').classList.toggle('hidden'));
+  $('cancelProductBtn').addEventListener('click', ()=> $('addProductPanel').classList.add('hidden'));
+  $('saveProductBtn').addEventListener('click', async ()=>{
+    const id = $('prodId').value.trim(); if(!id) return alert('id girin'); const title = $('prodTitle').value.trim()||id;
+    const price = Number($('prodPrice').value||0); const role = $('prodRole').value.trim() || ''; const color = $('prodColor').value || ''; const desc = $('prodDesc').value||'';
+    try{ await db.collection('market_products').doc(id).set({ title, price, role, color, desc }); logAction('admin','create_product',{ id,title,price,role }); toast('Ürün kaydedildi'); $('addProductPanel').classList.add('hidden'); $('prodId').value=''; $('prodTitle').value=''; }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  });
+
+  // ---------- COUPONS ----------
+  function subscribeCoupons(){
+    if(unsub.coupons) unsub.coupons();
+    const list = $('couponsList');
+    list.innerHTML = '<div class="spinner"></div>';
+    unsub.coupons = db.collection('coupons').onSnapshot(snap=>{
+      list.innerHTML = '';
+      if(snap.empty) list.innerHTML = '<div class="muted">Kupon yok</div>';
+      snap.forEach(doc=>{
+        const d = doc.data(); const id = doc.id;
+        const el = document.createElement('div'); el.className='card-compact'; el.style.marginBottom='8px';
+        el.innerHTML = `<strong>${escapeHtml(id)}</strong> — ${Number(d.amount||0)} coin • uses:${d.uses||0} <div style="margin-top:6px"><button class="mini" data-id="${id}" data-act="del">Sil</button></div>`;
+        list.appendChild(el);
+      });
+      list.querySelectorAll('button[data-act="del"]').forEach(b=> b.addEventListener('click', async ()=>{
+        if(!confirm('Kupon silinsin mi?')) return;
+        const id = b.dataset.id; await db.collection('coupons').doc(id).delete(); logAction('admin','delete_coupon',{ id }); toast('Silindi');
+      }));
+    }, err=>{ console.error(err); list.innerHTML='<div style="color:#f88">Hata</div>'});
+  }
+  $('createCouponBtn').addEventListener('click', async ()=>{
+    const code = $('couponCode').value.trim(); const amount = Number($('couponAmount').value||0); const uses = Number($('couponUses').value||0);
+    if(!code || !amount) return alert('Kod ve miktar girin');
+    try{ await db.collection('coupons').doc(code).set({ code, amount, uses: uses||0, createdAt: FieldValue.serverTimestamp() }); logAction('admin','create_coupon',{ code, amount, uses }); toast('Kupon oluşturuldu'); }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  });
+
+  // ---------- ANNOUNCEMENTS ----------
+  function subscribeAnnouncements(){
+    if(unsub.announcements) unsub.announcements();
+    const list = $('annList'); list.innerHTML = '<div class="spinner"></div>';
+    unsub.announcements = db.collection('announcements').orderBy('createdAt','desc').onSnapshot(snap=>{
+      list.innerHTML = '';
+      if(snap.empty) list.innerHTML = '<div class="muted">Duyuru yok</div>';
+      snap.forEach(doc=>{
+        const d = doc.data(); const id = doc.id;
+        const when = d.createdAt && d.createdAt.toDate ? d.createdAt.toDate().toLocaleString() : '';
+        const el = document.createElement('div'); el.className='card-compact'; el.style.marginBottom='8px';
+        el.innerHTML = `<strong>${escapeHtml(d.title||'Başlıksız')}</strong> <div class="muted">${when}</div><div style="margin-top:8px">${escapeHtml(d.message||'')}</div>
+          <div style="margin-top:8px"><button class="mini" data-id="${id}" data-act="del">Sil</button>
+          <button class="mini" data-id="${id}" data-act="push">Banner</button></div>`;
+        list.appendChild(el);
+      });
+      list.querySelectorAll('button[data-act]').forEach(b=> b.addEventListener('click', async e=>{
+        const id = b.dataset.id; const act = b.dataset.act;
+        if(act==='del'){ if(!confirm('Duyuru silinsin mi?')) return; await db.collection('announcements').doc(id).delete(); logAction('admin','delete_announcement',{ id }); toast('Silindi'); }
+        if(act==='push'){ const d = (await db.collection('announcements').doc(id).get()).data(); showBanner(d); }
+      }));
+    }, err=>{ console.error(err); list.innerHTML='<div style="color:#f88">Hata</div>'});
+  }
+  $('postAnnBtn').addEventListener('click', async ()=>{
+    const title = $('annTitle').value.trim(); const msg = $('annMsg').value.trim(); const when = $('annWhen').value.trim();
+    const sticky = $('annSticky').checked;
+    if(!title || !msg) return alert('Başlık ve mesaj girin');
+    try{
+      await db.collection('announcements').add({ title, message: msg, createdAt: FieldValue.serverTimestamp(), sticky, when: when || null });
+      logAction('admin','post_announcement',{ title, sticky });
+      toast('Duyuru yayınlandı');
+      $('annTitle').value=''; $('annMsg').value='';
+    }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  });
+
+  // Banner show
+  function showBanner(d){
+    if(!d) return; if(localStorage.getItem('banner_dont_show_'+(d.id||d.title))) return;
+    $('bannerTitle').textContent = d.title || 'Duyuru'; $('bannerDesc').textContent = d.message || '';
+    $('liveBanner').classList.remove('hidden');
+    // auto hide in 12s
+    setTimeout(()=> { if(!$('bannerDontShow').checked) $('liveBanner').classList.add('hidden'); }, 12000);
+  }
+  $('bannerClose').addEventListener('click', ()=>{ if($('bannerDontShow').checked){ const title = $('bannerTitle').textContent||'ann'; localStorage.setItem('banner_dont_show_'+title, '1'); } $('liveBanner').classList.add('hidden'); });
+
+  // ---------- METADATA / MAINTENANCE ----------
+  function subscribeMeta(){
+    if(unsub.meta) unsub.meta();
+    unsub.meta = db.collection('meta').doc('settings').onSnapshot(doc=>{
+      const s = doc.exists?doc.data():{};
+      $('serverStatus').textContent = JSON.stringify(s, null, 2);
+      if(s && s.maintenance && s.maintenance.enabled) { toast('Sunucu Bakımda: '+(s.maintenance.reason||''), false, 5000); }
+      // if server closed show banner
+      if(s && s.server && s.server.closed){ showBanner({ title: 'SUNUCU KAPALI', message: s.server.reason || 'Sunucu kapalı' }); }
+    }, err=> console.error('meta sub err', err));
+  }
+
+  $('applyMaintenanceBtn').addEventListener('click', async ()=>{
+    const mode = $('maintenanceMode').value === 'on';
+    const reason = $('maintenanceReason').value || '';
+    const until = $('maintenanceUntil').value || null;
+    try{
+      await db.collection('meta').doc('settings').set({ maintenance: { enabled: mode, reason, until } }, { merge:true });
+      logAction('admin','set_maintenance',{ mode, reason, until });
+      toast('Ayar kaydedildi');
+    }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  });
+
+  // ---------- SCHEDULES ----------
+  function subscribeSchedules(){
+    if(unsub.schedules) unsub.schedules();
+    const list = $('schedulesList'); list.innerHTML = '<div class="spinner"></div>';
+    unsub.schedules = db.collection('admin_schedules').orderBy('when','asc').onSnapshot(snap=>{
+      list.innerHTML = '';
+      if(snap.empty) list.innerHTML = '<div class="muted">Plan yok</div>';
+      snap.forEach(doc=>{
+        const d = doc.data(); const id = doc.id;
+        const el = document.createElement('div'); el.className='card-compact'; el.style.marginBottom='8px';
+        el.innerHTML = `<strong>${escapeHtml(d.name||id)}</strong> <div class="muted">${escapeHtml(d.action||'')}</div><div style="margin-top:6px">${escapeHtml(JSON.stringify(d.payload||{}))}</div>
+          <div style="margin-top:8px"><button class="mini" data-id="${id}" data-act="del">Sil</button></div>`;
+        list.appendChild(el);
+      });
+      list.querySelectorAll('button[data-act="del"]').forEach(b=> b.addEventListener('click', async ()=>{
+        if(!confirm('Plan silinsin mi?')) return;
+        await db.collection('admin_schedules').doc(b.dataset.id).delete();
+        toast('Silindi');
+      }));
+    }, err=>{ console.error(err); list.innerHTML = '<div style="color:#f88">Hata</div>'});
+  }
+  $('createSchedBtn').addEventListener('click', async ()=>{
+    const name = $('schedName').value.trim(); const when = $('schedWhen').value.trim(); const action = $('schedAction').value; const payloadRaw = $('schedPayload').value.trim();
+    if(!name || !when) return alert('isim ve zaman girin');
+    let payload = {};
+    try{ payload = payloadRaw ? JSON.parse(payloadRaw) : {}; }catch(e){ return alert('Payload JSON geçersiz'); }
+    try{
+      await db.collection('admin_schedules').add({ name, when, action, payload, createdAt: FieldValue.serverTimestamp(), executed:false });
+      logAction('admin','create_schedule',{ name, when, action });
+      toast('Plan kaydedildi');
+    }catch(e){ console.error(e); alert('Hata: '+e.message); }
+  });
+
+  // ---------- LOGS ----------
+  function subscribeLogs(){
+    if(unsub.logs) unsub.logs();
+    const area = $('logsArea'); area.innerHTML = '<div class="spinner"></div>';
+    unsub.logs = db.collection('admin_logs').orderBy('ts','desc').limit(200).onSnapshot(snap=>{
+      area.innerHTML = '';
+      let last = null;
+      snap.forEach(doc=>{
+        const d = doc.data();
+        const div = document.createElement('div'); div.style.borderBottom='1px solid rgba(255,255,255,0.03)'; div.style.padding='6px 0';
+        div.innerHTML = `<strong>${escapeHtml(d.action)}</strong> <span class="muted">${new Date(d.ts).toLocaleString()}</span><div class="muted" style="font-size:0.85rem">${escapeHtml(JSON.stringify(d.meta))}</div>`;
+        area.appendChild(div);
+        last = doc;
+      });
+    }, err=>{ console.error(err); area.innerHTML='Hata'; });
+  }
+  $('undoLastBtn').addEventListener('click', async ()=>{
+    // Very simple undo example - not universal
+    const q = await db.collection('admin_logs').orderBy('ts','desc').limit(1).get();
+    if(q.empty) return alert('Geri alınacak log yok');
+    const last = q.docs[0].data();
+    if(last.action === 'give_coins'){
+      const { uid, amt } = last.meta || {};
+      if(uid && amt) await db.collection('users').doc(uid).update({ coins: FieldValue.increment(-Number(amt)) });
+      alert('geri alındı: give_coins');
+    } else alert('Bu işlem için undo desteklenmiyor (örnek amaçlı).');
+    logAction('admin','undo_last',{ orig:last.action });
+  });
+
+  function logAction(admin, action, meta){
+    const rec = { admin: admin||'admin', action, meta: meta||{}, ts: Date.now() };
+    db.collection('admin_logs').add(rec).catch(e=>console.error('log err',e));
+  }
+
+  // ---------- INIT ----------
+  function init(){
+    // only start subscriptions if admin logged in
+    const adminUid = localStorage.getItem('admin_uid');
+    if(adminUid) startAllSubscriptions();
+    // wire simple refresh buttons
+    $('refreshUsers').addEventListener('click', subscribeUsers);
+    $('refreshMarket').addEventListener('click', subscribeMarket);
+    $('refreshCoupons').addEventListener('click', subscribeCoupons);
+    $('refreshAnns').addEventListener('click', subscribeAnnouncements);
+    $('refreshSettings').addEventListener('click', subscribeMeta);
+    $('refreshSchedBtn').addEventListener('click', subscribeSchedules);
+    $('refreshLogs').addEventListener('click', subscribeLogs);
+  }
+
+  // --- Duyuru gönderme yardımcı fonksiyonu ---
+  async function postAnnouncementAndMeta(title, message, sticky = false) {
+    if (!title || !message) {
+      alert('Başlık ve mesaj gerekli.');
+      return;
+    }
+    try {
+      const FieldValue = firebase.firestore.FieldValue;
+      // 1) announcements koleksiyonuna ekle
+      const newRef = await db.collection('announcements').add({
+        title: title,
+        message: message,
+        sticky: !!sticky,
+        createdAt: FieldValue.serverTimestamp()
+      });
+
+      // 2) meta/settings dokümanına da ekle (diğer sayfalar bunu dinliyorsa görsün)
+      const annObj = {
+        id: newRef.id,
+        title: title,
+        message: message,
+        sticky: !!sticky,
+        createdAt: FieldValue.serverTimestamp(),
+        visible: true
+      };
+document.getElementById('postAnnBtn').addEventListener('click', async () => {
+  const title = document.getElementById('annTitle').value.trim();
+  const msg = document.getElementById('annMsg').value.trim();
+  if (!title || !msg) return alert('Başlık ve mesaj girin');
+
+  try {
+    await db.collection('announcements').add({
+      title,
+      message: msg,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      sticky: false,      // opsiyonel alan
+      author: adminName || 'admin'
+    });
+    logAction(adminName, 'post_announcement', { title });
+    toast('Duyuru yayınlandı');
+    // temizle inputlar
+    document.getElementById('annTitle').value = '';
+    document.getElementById('annMsg').value = '';
+  } catch (e) {
+    console.error('Duyuru gönderilemedi:', e);
+    alert('Duyuru gönderilemedi: ' + (e.message || e));
+  }
+});
+
+      // Güvenli şekilde arrayUnion ile ekle (aynı objeyi tekrar eklememek için istemci tarafında kontrol de ekilebilir)
+      await db.collection('meta').doc('settings').set({
+        announcements: FieldValue.arrayUnion(annObj)
+      }, { merge: true });
+
+      // Opsiyonel: ayrıca tekil "lastAnnouncement" alanı set et (kolay görünen yer için)
+      await db.collection('meta').doc('settings').set({
+        lastAnnouncement: annObj
+      }, { merge: true });
+
+      // UI geri bildirimi
+      alert('Duyuru başarıyla gönderildi.');
+      console.log('Duyuru eklendi:', newRef.id);
+      // eğer varsa duyuru formlarını temizle:
+      const tI = document.getElementById('annTitle'); if (tI) tI.value = '';
+      const mI = document.getElementById('annMsg'); if (mI) mI.value = '';
+    } catch (err) {
+      console.error('Duyuru gönderme hatası:', err);
+      alert('Duyuru gönderilemedi: ' + (err.message || err));
+    }
+  }
+
+  // --- Buton bağlama (sayfanda id farklıysa uygun id'yi kullan) ---
+  (function bindPostAnn(){
+    const btn = document.getElementById('postAnnBtn') || document.querySelector('[data-action="post-ann"]');
+    if (!btn) {
+      console.warn('postAnnBtn bulunamadı — duyuru butonunun id\'sini kontrol et.');
+      return;
+    }
+    btn.addEventListener('click', async function(ev){
+      ev.preventDefault();
+      const titleEl = document.getElementById('annTitle');
+      const msgEl = document.getElementById('annMsg');
+      const stickyEl = document.getElementById('annSticky'); // eğer checkbox varsa
+      const title = titleEl ? titleEl.value.trim() : prompt('Duyuru başlığı:');
+      const message = msgEl ? msgEl.value.trim() : prompt('Duyuru içeriği:');
+      const sticky = stickyEl ? !!stickyEl.checked : false;
+      if (!title || !message) { alert('Başlık ve içerik girin.'); return; }
+
+      // ekstra güvenlik: confirm iste
+      if (!confirm('Duyuru yayınlansın mı?')) return;
+
+      await postAnnouncementAndMeta(title, message, sticky);
+    });
+  })();
+</script>
+  // start UI
+  init();
+  </script>
+</body>
+</html>
